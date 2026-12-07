@@ -22,7 +22,10 @@ NOT_FOUND = {404: {"model": ErrorResponse, "description": "Мероприяти�
     responses={
         **UNAUTHORIZED,
         **NOT_FOUND,
-        409: {"model": ErrorResponse, "description": "Нет мест, уже записан или запись закрыта (BR-2, BR-3, BR-4)"},
+        409: {
+            "model": ErrorResponse,
+            "description": "Нет мест, уже записан или запись закрыта (BR-2, BR-3, BR-4)",
+        },
     },
     summary="Записаться на мероприятие",
 )
@@ -32,15 +35,22 @@ def register(event_id: int, user: CurrentUser, session: SessionDep):
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Мероприятие не найдено")
 
     if event.status != "published":
-        raise HTTPException(status.HTTP_409_CONFLICT, "Запись открыта только на опубликованные мероприятия")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "Запись открыта только на опубликованные мероприятия",
+        )
     if event.starts_at <= datetime.now(timezone.utc):
         raise HTTPException(status.HTTP_409_CONFLICT, "Мероприятие уже началось")
 
-    active = select(func.count()).select_from(Registration).where(
-        Registration.event_id == event_id, Registration.status == "active"
+    active = (
+        select(func.count())
+        .select_from(Registration)
+        .where(Registration.event_id == event_id, Registration.status == "active")
     )
     if session.scalar(active.where(Registration.user_id == user.id)):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Вы уже записаны на это мероприятие")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Вы уже записаны на это мероприятие"
+        )
     if session.scalar(active) >= event.capacity:
         raise HTTPException(status.HTTP_409_CONFLICT, "Свободных мест нет")
 
@@ -51,7 +61,9 @@ def register(event_id: int, user: CurrentUser, session: SessionDep):
     except IntegrityError as exc:
         session.rollback()
         if violated_constraint(exc) == "registrations_one_active":
-            raise HTTPException(status.HTTP_409_CONFLICT, "Вы уже записаны на это мероприятие") from exc
+            raise HTTPException(
+                status.HTTP_409_CONFLICT, "Вы уже записаны на это мероприятие"
+            ) from exc
         raise
     return registration
 
@@ -62,7 +74,10 @@ def register(event_id: int, user: CurrentUser, session: SessionDep):
     responses={
         **UNAUTHORIZED,
         **NOT_FOUND,
-        403: {"model": ErrorResponse, "description": "Список видят только организаторы клуба и администратор (BR-10)"},
+        403: {
+            "model": ErrorResponse,
+            "description": "Список видят только организаторы клуба и администратор (BR-10)",
+        },
     },
     summary="Участники мероприятия",
 )
@@ -79,7 +94,12 @@ def list_participants(event_id: int, user: CurrentUser, session: SessionDep):
         .order_by(Registration.created_at)
     ).all()
     return [
-        {"user_id": u.id, "full_name": u.full_name, "email": u.email, "created_at": r.created_at}
+        {
+            "user_id": u.id,
+            "full_name": u.full_name,
+            "email": u.email,
+            "created_at": r.created_at,
+        }
         for r, u in rows
     ]
 
@@ -110,8 +130,9 @@ def cancel_my_registration(event_id: int, user: CurrentUser, session: SessionDep
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Активная запись не найдена")
 
     if event.starts_at <= datetime.now(timezone.utc):
-        raise HTTPException(status.HTTP_409_CONFLICT, "Мероприятие уже началось, отмена невозможна")
+        raise HTTPException(
+            status.HTTP_409_CONFLICT, "Мероприятие уже началось, отмена невозможна"
+        )
 
-    # BR-5: место освобождается сразу — строка не удаляется, а переводится в cancelled.
     registration.status = "cancelled"
     session.commit()
