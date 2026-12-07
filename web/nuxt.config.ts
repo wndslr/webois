@@ -24,7 +24,6 @@ export default defineNuxtConfig({
 
   routeRules: {
     '/api/**': { proxy: `${process.env.API_INTERNAL_URL ?? 'http://localhost:8000'}/api/**` },
-    '/': { swr: 60 },
   },
 
   vite: polling ? { server: { watch: { usePolling: true, interval: 300 } } } : {},
